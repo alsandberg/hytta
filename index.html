@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="utf-8"><title>Hytteboka</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;background:#e7ecef;color:#1b2a4a;font:18px/1.5 system-ui,sans-serif}
+form{position:relative;width:100%;max-width:460px;background:#fff;padding:40px 36px 30px;border-radius:4px;border-bottom:6px solid #b3202c}form:before{content:"";position:absolute;right:36px;top:-10px;width:20px;height:84px;background:#b3202c;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
+h1{font:600 clamp(36px,8vw,48px)/1.1 Georgia,serif;margin:0 0 12px}p{margin:0 0 24px;padding-right:20px}
+label{display:block;font-weight:600;margin-bottom:6px}input[type=text]{width:100%;font:inherit;padding:12px 14px;border:1px solid #8fa0ba;border-radius:4px;background:#fff;color:#1b2a4a}
+.h{display:flex;gap:10px;align-items:center;font-weight:400;margin:14px 0 20px}.h input{width:20px;height:20px;margin:0;accent-color:#2f4fb5}
+button{font:inherit;font-weight:600;width:100%;padding:12px;border:0;border-radius:4px;background:#2f4fb5;color:#fff;cursor:pointer}button:disabled{opacity:.7}
+:focus-visible{outline:3px solid #2f4fb5;outline-offset:3px}#m{min-height:27px;margin:14px 0 0}
+</style></head><body>
+<form id="f"><h1>Hytteboka</h1><p>Skriv inn passordet du har fått, for å lese.</p>
+<label for="p">Passord</label><input id="p" type="text" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<label class="h"><input type="checkbox" id="k" checked>Husk på denne enheten</label>
+<button id="b">Åpne</button><p id="m" role="status"></p></form>
+<script>
+(()=>{const $=i=>document.getElementById(i),K='hytta-nokkel',S=crypto.subtle,mem={get(){try{return localStorage.getItem(K)}catch{return null}},set(v){try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch{}}};
+const data=fetch('innhold.bin',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Uint8Array(b));data.catch(()=>{});
+const b64=u=>btoa(String.fromCharCode(...u)),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function open(raw,d){const k=await S.importKey('raw',raw,'AES-GCM',false,['decrypt']);const t=await S.decrypt({name:'AES-GCM',iv:d.subarray(16,28)},k,d.subarray(28));const o=JSON.parse(new TextDecoder().decode(t));const u={};for(const n in o.imgs)u[n]=URL.createObjectURL(new Blob([un(o.imgs[n])],{type:'image/jpeg'}));return o.html.replace(/bilder\/([\w-]+\.jpg)/g,(m,n)=>u[n]||m)}
+function show(h){document.open();document.write(h);document.close();if(location.hash)setTimeout(()=>{const e=document.getElementById(decodeURIComponent(location.hash.slice(1)));e&&e.scrollIntoView()},100)}
+$('f').onsubmit=async e=>{e.preventDefault();const b=$('b'),m=$('m');b.disabled=true;m.textContent='Åpner …';let d;
+try{d=await data}catch{m.textContent='Fikk ikke hentet innholdet. Last siden på nytt.';b.disabled=false;return}
+try{const p=$('p').value.trim().toLowerCase().replace(/[\s\-–—_]+/g,'-');const k=await S.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
+const raw=new Uint8Array(await S.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:d.subarray(0,16),iterations:1000000},k,256));const h=await open(raw,d);mem.set($('k').checked?b64(raw):'');show(h)}
+catch{m.textContent='Feil passord. Prøv igjen.';b.disabled=false;$('p').select()}};
+const s=mem.get();if(s){$('m').textContent='Åpner …';data.then(d=>open(un(s),d)).then(show).catch(()=>{$('m').textContent=''})}
+})()
+</script></body></html>
